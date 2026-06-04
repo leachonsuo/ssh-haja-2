@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>태양광 면적 체감 시뮬레이터</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="css/style.css?v=20260527-critical-guide">
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header>
+      <div>
+        <h1>태양광 면적 체감 시뮬레이터</h1>
+        <p>태양광 패널 설치의 공간적 문제에 대한 직관적 도구</p>
+      </div>
+      <div class="header-controls">
+        <button id="insightGuideBtn" class="theme-toggle" type="button">💡 비판적 시각</button>
+        <button id="themeToggle" class="theme-toggle">🌙 다크</button>
+      </div>
+    </header>
+
+    <div id="insightBackdrop" class="insight-backdrop" hidden></div>
+    <section id="insightPanel" class="insight-panel preview-card bg-slate-950/60 backdrop-blur border border-slate-800/80 rounded-2xl p-5" hidden>
+      <div class="preview-header">
+        <span style="color: var(--accent-orange);">💡 잠깐 생각해 볼까요?</span>
+        <button id="insightCloseBtn" class="insight-close" type="button" aria-label="비판적 시각 닫기">×</button>
+      </div>
+      <p class="insight-lead">숫자가 많아 보인다면 그건 착시일 수 있습니다. 태양광이 의미 없는 에너지라는 뜻은 아니지만, 숫자를 볼 때 꼭 함께 봐야 할 현실이 있습니다.</p>
+      <div class="insight-list">
+        <p><strong>① 개인 vs 사회의 착시</strong><br>스마트폰 충전이나 전등 개수는 커 보여도 개인 소비 기준입니다. 아파트 단지, 도심, 산업시설의 실제 전력 수요와 비교하면 같은 면적의 체감은 훨씬 작아집니다.</p>
+        <p><strong>② 눈에 보이지 않는 땅</strong><br>계산 면적은 패널의 순수 면적입니다. 실제 설치에는 간격, 그림자 회피, 관리 통로가 필요해 보이는 것보다 더 넓은 땅이 필요합니다.</p>
+        <p><strong>③ 밤에는 꺼지는 반쪽짜리 에너지</strong><br>태양광은 낮에만 전기를 만듭니다. 밤에도 쓰려면 ESS 같은 저장 시설이 필요하고, 그 비용과 공간도 함께 고려해야 합니다.</p>
+      </div>
+    </section>
+
+    <!-- Main Content -->
+    <main>
+      <!-- Left Section: Preview + Controls -->
+      <div class="left-section">
+        <!-- Preview -->
+        <div class="preview-card">
+          <div class="preview-header">
+            <span>면적 미리보기</span>
+            <span class="preview-hint">700m 이상은 숫자 입력 또는 지도 조절로 확장 가능</span>
+          </div>
+          <div class="preview-workspace">
+            <div class="preview-y-control">
+              <label class="slider-label" for="heightRange">세로</label>
+              <input id="heightRange" class="vertical-range" type="range" min="1" max="700" step="1" value="50">
+            </div>
+            <div class="preview-plot-area">
+              <div class="preview-canvas-wrapper">
+                <canvas id="previewCanvas"></canvas>
+              </div>
+              <div class="preview-x-control">
+                <label class="slider-label" for="widthRange">가로</label>
+                <input id="widthRange" type="range" min="1" max="700" step="1" value="50">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="preview-card">
+          <h2 class="preview-header">패널 면적 설정</h2>
+          <div class="slider-group">
+            <div class="dimension-number-grid">
+              <label class="slider-label" for="widthNumber">
+                가로 (m)
+                <input id="widthNumber" type="number" min="1" step="1" value="50" placeholder="700 이상 가능">
+              </label>
+              <label class="slider-label" for="heightNumber">
+                세로 (m)
+                <input id="heightNumber" type="number" min="1" step="1" value="50" placeholder="700 이상 가능">
+              </label>
+            </div>
+            <p class="dimension-hint">700m 이상은 숫자 입력 또는 지도 조절로 확장 가능</p>
+
+            <div class="environment-grid">
+              <label class="slider-label" for="weatherSelect">
+                날씨
+                <select id="weatherSelect">
+                  <option value="clear">맑음</option>
+                  <option value="cloudy">흐림</option>
+                  <option value="rain">비</option>
+                  <option value="snow">눈</option>
+                  <option value="dust">미세먼지</option>
+                </select>
+              </label>
+              <label class="slider-label" for="temperatureNumber">
+                온도 (°C)
+                <input id="temperatureNumber" type="number" step="1" value="25">
+              </label>
+              <label class="slider-label" for="lossNumber">
+                전력 손실 (%)
+                <input id="lossNumber" type="number" min="0" max="80" step="1" value="14">
+              </label>
+            </div>
+
+            <div class="constants-display">
+              <div class="constant-item">
+                <span class="constant-label">r (패널효율)</span>
+                <span class="constant-value">0.18</span>
+              </div>
+              <div class="constant-item">
+                <span class="constant-label">H (일평균시간)</span>
+                <span class="constant-value">3.5h</span>
+              </div>
+              <div class="constant-item">
+                <span class="constant-label">PR (조건 반영)</span>
+                <span class="constant-value" id="performanceRatioVal">0.69</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="preview-card">
+          <h2 class="preview-header">실시간 계산 결과</h2>
+          <div class="stats-card">
+            <div class="stat-item">
+              <div class="stat-label">면적 (㎡)</div>
+              <div class="stat-value" id="areaVal">2,500</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">생성 전력 (kWh/day)</div>
+              <div class="stat-value" id="energyVal">1,260.00</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">축구장 기준</div>
+              <div class="stat-value" id="footballVal">0.4배</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">전기세 환산</div>
+              <div class="stat-value" id="billVal">약 18.9만원/일</div>
+            </div>
+            <div class="stat-item full">
+              <div class="stat-label stat-label-row">
+                <span>하루동안 가능한 것</span>
+                <button id="insightInfoBtn" class="info-button" type="button" aria-label="생활 지표 해석 도움말">i</button>
+              </div>
+              <p class="stat-hint">숫자가 커 보여도 개인 소비 기준의 비교입니다. 실제 사회 전력 수요와는 체감이 다를 수 있어요.</p>
+              <ul class="comparative-list" id="comparativeList">
+                <li><span class="comp-label">로딩중...</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="preview-card">
+          <h2 class="preview-header">상호작용</h2>
+          <div class="button-group">
+            <button id="recenterBtn" class="btn-primary">📍 성사고등학교로</button>
+            <button id="resetBtn" class="btn-secondary">⟳ 초기화</button>
+          </div>
+        </div>
+
+        <!-- Reality Check -->
+        <div class="reality-check">
+          <h3>🤔 비판적 사고 지표</h3>
+          <p><strong>예시:</strong> 아파트 단지 500세대는 하루 약 <strong>6,000 kWh</strong>가 필요합니다.</p>
+          <p>현재 덮은 면적으로는 약 <strong id="factorX" style="color: var(--accent-orange);">—</strong> 배가 필요합니다.</p>
+          <p>이 면적을 모두 패널로 덮을 경우 산림 벌채, 생태계 교란, 토지 독점 등의 환경적 trade-off가 발생합니다. 재생에너지는 필요하지만, 우리가 생각하는 것보다 훨씬 더 많은 면적이 필요합니다.</p>
+        </div>
+      </div>
+
+      <!-- Right Section: Map -->
+      <div class="right-section">
+        <div id="map"></div>
+      </div>
+    </main>
+
+    <!-- Toast -->
+    <div id="toastRoot"></div>
+
+    <!-- Footer -->
+    <footer>
+      데이터는 단순 시뮬레이션 목적입니다. 현실 적용 시 설계·허가·환경 영향 검토가 필요합니다.
+    </footer>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/calculator.js?v=20260605-performance-model"></script>
+  <script src="js/map.js?v=20260605-performance-model"></script>
+  <script src="js/main.js?v=20260605-performance-model"></script>
+</body>
+</html>
